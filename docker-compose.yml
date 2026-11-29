@@ -1,0 +1,84 @@
+# Local development — OPA loads policies and data directly from the filesystem.
+# No bundles, no signing, no cloud credentials needed.
+#
+# Start:
+#   docker-compose up
+#
+# Test (from another terminal):
+#   curl -s -X POST http://localhost:8181/v1/data/authz/allow \
+#     -H "Authorization: Bearer dev-token-change-me" \
+#     -H "Content-Type: application/json" \
+#     -d '{"input":{"user":{"email":"alice@example.org","school_role":"Principal","school":"school-a","gradespan":"K-5","region":"west","team":"curriculum"},"action":"read","resource":{"system":"example_system","id":"reports"}}}' \
+#     | jq .
+#   # → {"result":true}
+#
+# Run OPA tests:
+#   docker-compose run --rm opa-test
+#
+# Update opa/local/tokens.json to change the accepted Bearer token.
+# Note: ./opa is mounted at /config (not /opa) because /opa is the OPA binary inside the container.
+
+services:
+  opa:
+    image: openpolicyagent/opa:0.68.0
+    command:
+      - run
+      - --server
+      - --addr=0.0.0.0:8181
+      - --diagnostic-addr=0.0.0.0:8282
+      - --authentication=token
+      - --authorization=basic
+      - --log-format=json
+      - --log-level=info
+      # Policies: list explicit .rego files so *_test.rego files are never loaded
+      # by the server. Add a line here whenever you run new_system.sh.
+      - /config/policies/authz/policy.rego
+      - /config/policies/authz/meta.rego
+      - /config/policies/authz/systems/example_system/policy.rego
+      # API lock-down (local file — not in any bundle)
+      - /config/server/api_authz.rego
+      # Data: opa/data-example/ is used locally (opa/data/ is gitignored — real pipeline data).
+      # data-example/shared/data.json          → data.shared.*
+      # data-example/systems/<sys>/data.json   → data.systems.<sys>.*
+      - /data
+      # Local tokens: data.system.client_tokens (from {"system":{"client_tokens":[...]}})
+      - /config/local
+    ports:
+      - "8181:8181"
+      - "8282:8282"
+    volumes:
+      - ./opa:/config:ro
+      - ./opa/data:/data:ro
+    # OPA image is scratch-based (no wget/curl); health checked via the /health endpoint
+    # once the server starts. Use `docker-compose ps` or the curl command above to verify.
+
+  playground:
+    image: python:3.11-slim
+    working_dir: /app
+    command: >
+      sh -c "pip install -q -r requirements.txt && streamlit run app.py
+             --server.port=8501 --server.address=0.0.0.0"
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./playground:/app:ro
+    environment:
+      # Requests are made server-side inside Docker; use the service name, not localhost.
+      OPA_URL: http://opa:8181
+    depends_on:
+      - opa
+
+  # Run `docker-compose run --rm opa-test` to execute the full test suite.
+  # Runs against the same data files, so tests and server use identical data.
+  opa-test:
+    image: openpolicyagent/opa:0.68.0
+    command:
+      - test
+      - /config/policies
+      - /data
+      - -v
+    volumes:
+      - ./opa:/config:ro
+      - ./opa/data:/data:ro
+    profiles:
+      - test

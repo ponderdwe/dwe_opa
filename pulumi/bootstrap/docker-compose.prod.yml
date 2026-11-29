@@ -1,0 +1,30 @@
+# Production docker-compose — written to /etc/opa/docker-compose.yml on each VM by cloud-init.
+#
+# Key differences from the root docker-compose.yml (local dev):
+#   - No local policy/data mounts — Rego and data come via signed bundles from S3/Blob.
+#   - --config-file drives bundle sources; /var/opa persists bundles across restarts.
+#   - /etc/opa mounted read-only: contains config.yaml, server/api_authz.rego, server/tokens.json.
+
+services:
+  opa:
+    image: openpolicyagent/opa:0.68.0
+    command:
+      - run
+      - --server
+      - --addr=0.0.0.0:8181
+      - --diagnostic-addr=0.0.0.0:8282
+      - --config-file=/etc/opa/config.yaml
+      - --authentication=token
+      - --authorization=basic
+      - --log-format=json
+      - --log-level=info
+      # Local files (not in any bundle): API lock-down policy + client tokens.
+      - /etc/opa/server/api_authz.rego
+      - /etc/opa/server/tokens.json
+    ports:
+      - "8181:8181"
+      - "8282:8282"
+    volumes:
+      - /etc/opa:/etc/opa:ro
+      - /var/opa:/var/opa:rw
+    restart: always

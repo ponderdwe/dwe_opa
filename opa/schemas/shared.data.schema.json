@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dwe-opa/shared-data",
+  "type": "object",
+  "required": ["levels", "attributes", "global_admins", "reference"],
+  "additionalProperties": false,
+  "properties": {
+    "levels": {
+      "type": "object",
+      "description": "Named access levels mapped to integers (higher = broader access)",
+      "additionalProperties": {"type": "integer", "minimum": 1},
+      "minProperties": 1
+    },
+    "attributes": {
+      "type": "array",
+      "description": "Canonical list of user attribute names allowed in where-conditions",
+      "items": {"type": "string"},
+      "uniqueItems": true,
+      "minItems": 1
+    },
+    "global_admins": {
+      "type": "array",
+      "description": "Email addresses that bypass per-system RBAC (but not per-system deny)",
+      "items": {"type": "string"}
+    },
+    "reference": {
+      "type": "object",
+      "description": "Reference lists used for validation of attribute values",
+      "properties": {
+        "schools":    {"type": "array", "items": {"type": "string"}},
+        "regions":    {"type": "array", "items": {"type": "string"}},
+        "gradespans": {"type": "array", "items": {"type": "string"}},
+        "teams":      {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": {"type": "array", "items": {"type": "string"}}
+    }
+  }
+}

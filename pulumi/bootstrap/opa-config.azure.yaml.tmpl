@@ -1,0 +1,42 @@
+# OPA config template for Azure.
+# Variables {{ }} are substituted by Pulumi _azure.py at deploy time.
+# All policy and data bundles live in one Storage Account container named "opa".
+
+services:
+  store:
+    url: https://{{ storage_account }}.blob.core.windows.net/opa
+    headers:
+      x-ms-version: "2020-04-08"
+    credentials:
+      azure_managed_identity:
+        resource: https://storage.azure.com/
+
+bundles:
+  policy:
+    service: store
+    resource: policy/bundle.tar.gz
+    persist: true
+    polling: {min_delay_seconds: 30, max_delay_seconds: 60}
+    signing: {keyid: opa-bundle}
+  shared:
+    service: store
+    resource: data/shared/bundle.tar.gz
+    persist: true
+    polling: {min_delay_seconds: 30, max_delay_seconds: 60}
+    signing: {keyid: opa-bundle}
+  # One entry per system — rendered from the Pulumi "systems" list:
+{{ systems_bundle_entries }}
+
+keys:
+  opa-bundle:
+    algorithm: RS256
+    key: |
+      {{ signing_public_key_pem }}
+
+persistence_directory: /var/opa
+
+decision_logs:
+  console: true
+
+status:
+  console: true

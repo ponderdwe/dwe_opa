@@ -1,0 +1,47 @@
+# OPA config template for AWS.
+# Variables {{ }} are substituted by Pulumi _aws.py at deploy time.
+
+services:
+  store:
+    url: https://{{ bucket_name }}.s3.{{ aws_region }}.amazonaws.com
+    credentials:
+      s3_signing:
+        metadata_credentials:
+          aws_region: {{ aws_region }}
+          aws_service: s3
+        # Open issue: OPA metadata_credentials may not support IMDSv2.
+        # If the pinned OPA version does not support IMDSv2, the launch template
+        # enforces IMDSv2 but the bundle polling will fail.
+        # Workaround: use an IAM Role with a standard credential provider chain
+        # (remove the metadata_credentials block) and ensure the instance role
+        # is attached. Track upstream OPA issue before enabling IMDSv2.
+
+bundles:
+  policy:
+    service: store
+    resource: opa/policy/bundle.tar.gz
+    persist: true
+    polling: {min_delay_seconds: 30, max_delay_seconds: 60}
+    signing: {keyid: opa-bundle}
+  shared:
+    service: store
+    resource: opa/data/shared/bundle.tar.gz
+    persist: true
+    polling: {min_delay_seconds: 30, max_delay_seconds: 60}
+    signing: {keyid: opa-bundle}
+  # One entry per system — rendered from the Pulumi "systems" list:
+{{ systems_bundle_entries }}
+
+keys:
+  opa-bundle:
+    algorithm: RS256
+    key: |
+      {{ signing_public_key_pem }}
+
+persistence_directory: /var/opa
+
+decision_logs:
+  console: true
+
+status:
+  console: true

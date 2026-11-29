@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dwe-opa/system-data",
+  "type": "object",
+  "required": ["school_role_to_system", "resources"],
+  "additionalProperties": false,
+  "properties": {
+    "school_role_to_system": {
+      "type": "object",
+      "description": "Maps each School Role name to the list of System Roles granted to holders of that role",
+      "additionalProperties": {
+        "type": "array",
+        "items": {"type": "string"},
+        "uniqueItems": true,
+        "minItems": 1
+      }
+    },
+    "resources": {
+      "type": "object",
+      "description": "Per-resource access rules keyed by resource ID",
+      "additionalProperties": {
+        "type": "object",
+        "description": "Keys are level names from data.shared.levels",
+        "additionalProperties": {
+          "type": "array",
+          "description": "List of rules — a request matches if ANY rule matches",
+          "items": {
+            "type": "object",
+            "required": ["roles"],
+            "additionalProperties": false,
+            "properties": {
+              "roles": {
+                "type": "array",
+                "description": "System Roles that satisfy this rule",
+                "items": {"type": "string"},
+                "uniqueItems": true,
+                "minItems": 1
+              },
+              "where": {
+                "type": "object",
+                "description": "Attribute filter — ALL keys must match (AND). Keys must be in data.shared.attributes",
+                "additionalProperties": {
+                  "type": "array",
+                  "description": "Allowed values for this attribute (OR)",
+                  "items": {"type": "string"},
+                  "minItems": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

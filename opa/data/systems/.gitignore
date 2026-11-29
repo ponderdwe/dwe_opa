@@ -1,0 +1,5 @@
+*
+!.gitignore
+!.gitkeep
+!_template/
+!example_system/

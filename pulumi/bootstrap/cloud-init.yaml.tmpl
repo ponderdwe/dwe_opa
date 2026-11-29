@@ -1,0 +1,61 @@
+#cloud-config
+# Shared VM bootstrap — rendered per cloud by the Pulumi _aws.py / _azure.py.
+# Variables enclosed in {{ }} are substituted by the Pulumi startup-script builder.
+# This file is documentation; the actual rendering is done in Python f-strings.
+
+runcmd:
+  - set -euo pipefail
+
+  # ── Install Docker ─────────────────────────────────────────────────────────
+  - curl -fsSL https://get.docker.com | sh
+  - systemctl enable docker
+  - systemctl start docker
+
+  # ── OPA config directories ─────────────────────────────────────────────────
+  - mkdir -p /etc/opa/server /var/opa
+  - chmod 777 /var/opa
+
+  # ── Write OPA config ──────────────────────────────────────────────────────
+  - |
+    cat > /etc/opa/config.yaml << 'OPACFG'
+    {{ opa_config }}
+    OPACFG
+
+  # ── Write api_authz.rego (local file, NOT in any bundle) ──────────────────
+  - |
+    cat > /etc/opa/server/api_authz.rego << 'REGO'
+    {{ api_authz_rego }}
+    REGO
+
+  # ── Fetch client tokens and write tokens.json ─────────────────────────────
+  # (Cloud-specific: see _aws.py / _azure.py startup script builders)
+
+  # ── Write production docker-compose ───────────────────────────────────────
+  - |
+    cat > /etc/opa/docker-compose.yml << 'DCYML'
+    {{ docker_compose_prod }}
+    DCYML
+
+  # ── systemd service (manages the docker-compose stack) ────────────────────
+  - |
+    cat > /etc/systemd/system/opa.service << 'UNIT'
+    [Unit]
+    Description=Open Policy Agent (Docker Compose)
+    After=docker.service
+    Requires=docker.service
+
+    [Service]
+    Type=simple
+    WorkingDirectory=/etc/opa
+    ExecStart=/usr/bin/docker compose up
+    ExecStop=/usr/bin/docker compose down
+    Restart=always
+    RestartSec=5
+
+    [Install]
+    WantedBy=multi-user.target
+    UNIT
+
+  - systemctl daemon-reload
+  - systemctl enable opa
+  - systemctl start opa

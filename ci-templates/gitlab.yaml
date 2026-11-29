@@ -1,0 +1,162 @@
+# GitLab CI — OPA authorization service, branch {@ ENV_NAME @} → workspace {@ WORKSPACE_NAME @}
+#
+# Required CI/CD variables (Settings → CI/CD → Variables):
+{% if CLOUD_PROVIDER == "azure" %}
+#   AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+#   AZURE_STORAGE_ACCOUNT, PULUMI_AZURE_STATE
+#   RESOURCE_GROUP, KEY_VAULT_NAME
+{% else %}
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+#   PULUMI_S3_STATE
+{% endif %}
+
+variables:
+  WORKSPACE: "{@ WORKSPACE_NAME @}"
+  SM_SECRET: "{@ SECRET_NAME @}"
+  OPA_SIGNING_KEY_ID: "opa-signing-key"
+
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "{@ ENV_NAME @}"'
+
+stages:
+  - test
+  - preview
+  - deploy
+
+opa-test:
+  stage: test
+  image: ubuntu:22.04
+  script:
+    - apt-get update -y && apt-get install -y curl
+    - curl -fsSL https://github.com/open-policy-agent/opa/releases/download/v0.68.0/opa_linux_amd64_static
+        -o /usr/local/bin/opa && chmod +x /usr/local/bin/opa
+    - cd opa
+    - opa fmt --diff --fail policies/
+    - opa check --strict policies/
+    - opa test policies/ data/ -v
+
+{% if CLOUD_PROVIDER == "azure" %}
+pulumi-preview:
+  stage: preview
+  image: python:3.11
+  only:
+    - merge_requests
+  script:
+    - curl -fsSL https://get.pulumi.com | sh
+    - export PATH="$HOME/.pulumi/bin:$PATH"
+    - curl -sL https://aka.ms/InstallAzureCLIDeb | bash
+    - az login --service-principal -u "$AZURE_CLIENT_ID" -p "$AZURE_CLIENT_SECRET" --tenant "$AZURE_TENANT_ID" --output none
+    - cd pulumi
+    - pip install -r requirements.txt -q
+    - pulumi stack select $WORKSPACE 2>/dev/null || pulumi stack init $WORKSPACE
+    - pulumi config set {@ PROJECT_NAME @}:cloud_provider {@ CLOUD_PROVIDER @} --stack $WORKSPACE
+    - pulumi config set {@ PROJECT_NAME @}:secret_id $SM_SECRET --stack $WORKSPACE --plaintext
+    - pulumi config set {@ PROJECT_NAME @}:key_vault_name $KEY_VAULT_NAME --stack $WORKSPACE
+    - pulumi config set {@ PROJECT_NAME @}:resource_group $RESOURCE_GROUP --stack $WORKSPACE
+    - pulumi config set {@ PROJECT_NAME @}:subscription_id $AZURE_SUBSCRIPTION_ID --stack $WORKSPACE
+    - pulumi preview --stack $WORKSPACE
+  environment:
+    name: $WORKSPACE
+    action: prepare
+  variables:
+    PULUMI_BACKEND_URL: $PULUMI_AZURE_STATE
+    AZURE_STORAGE_ACCOUNT: $AZURE_STORAGE_ACCOUNT
+    ARM_CLIENT_ID: $AZURE_CLIENT_ID
+    ARM_CLIENT_SECRET: $AZURE_CLIENT_SECRET
+    ARM_TENANT_ID: $AZURE_TENANT_ID
+    ARM_SUBSCRIPTION_ID: $AZURE_SUBSCRIPTION_ID
+    PULUMI_CONFIG_PASSPHRASE: ""
+
+deploy:
+  stage: deploy
+  image: python:3.11
+  only:
+    - {@ ENV_NAME @}
+  when: manual
+  script:
+    - curl -fsSL https://get.pulumi.com | sh && export PATH="$HOME/.pulumi/bin:$PATH"
+    - curl -fsSL https://github.com/open-policy-agent/opa/releases/download/v0.68.0/opa_linux_amd64_static
+        -o /usr/local/bin/opa && chmod +x /usr/local/bin/opa
+    - curl -sL https://aka.ms/InstallAzureCLIDeb | bash
+    - az login --service-principal -u "$AZURE_CLIENT_ID" -p "$AZURE_CLIENT_SECRET" --tenant "$AZURE_TENANT_ID" --output none
+    - cd pulumi
+    - pip install -r requirements.txt -q
+    - pulumi stack select $WORKSPACE 2>/dev/null || pulumi stack init $WORKSPACE
+    - pulumi config set {@ PROJECT_NAME @}:cloud_provider {@ CLOUD_PROVIDER @} --stack $WORKSPACE
+    - pulumi config set {@ PROJECT_NAME @}:secret_id $SM_SECRET --stack $WORKSPACE --plaintext
+    - pulumi config set {@ PROJECT_NAME @}:key_vault_name $KEY_VAULT_NAME --stack $WORKSPACE
+    - pulumi config set {@ PROJECT_NAME @}:resource_group $RESOURCE_GROUP --stack $WORKSPACE
+    - pulumi config set {@ PROJECT_NAME @}:subscription_id $AZURE_SUBSCRIPTION_ID --stack $WORKSPACE
+    - pulumi config set startup_code_version "$CI_COMMIT_SHA" --stack $WORKSPACE
+    - pulumi up --yes --stack $WORKSPACE
+    - cd ..
+    - CI_DEPLOY=true CLOUD=azure GIT_SHA=$CI_COMMIT_SHA
+      AZURE_STORAGE_ACCOUNT=$AZURE_STORAGE_ACCOUNT AZURE_KEY_VAULT=$KEY_VAULT_NAME
+      bash scripts/publish_policy.sh
+    - az vmss reimage --resource-group $RESOURCE_GROUP --name
+        $(az vmss list --resource-group $RESOURCE_GROUP
+          --query "[?tags.Project=='{@ PROJECT_NAME @}' && tags.Environment=='{@ WORKSPACE_NAME @}'].name | [0]" -o tsv) --no-wait || true
+  environment:
+    name: $WORKSPACE
+  variables:
+    PULUMI_BACKEND_URL: $PULUMI_AZURE_STATE
+    AZURE_STORAGE_ACCOUNT: $AZURE_STORAGE_ACCOUNT
+    ARM_CLIENT_ID: $AZURE_CLIENT_ID
+    ARM_CLIENT_SECRET: $AZURE_CLIENT_SECRET
+    ARM_TENANT_ID: $AZURE_TENANT_ID
+    ARM_SUBSCRIPTION_ID: $AZURE_SUBSCRIPTION_ID
+    PULUMI_CONFIG_PASSPHRASE: ""
+
+{% else %}
+
+pulumi-preview:
+  stage: preview
+  image: python:3.11
+  only:
+    - merge_requests
+  script:
+    - curl -fsSL https://get.pulumi.com | sh && export PATH="$HOME/.pulumi/bin:$PATH"
+    - cd pulumi
+    - pip install -r requirements.txt -q
+    - pulumi stack select $WORKSPACE 2>/dev/null || pulumi stack init $WORKSPACE
+    - pulumi config set {@ PROJECT_NAME @}:cloud_provider {@ CLOUD_PROVIDER @} --stack $WORKSPACE
+    - pulumi config set {@ PROJECT_NAME @}:secret_id $SM_SECRET --stack $WORKSPACE --plaintext
+    - pulumi preview --stack $WORKSPACE
+  variables:
+    PULUMI_BACKEND_URL: $PULUMI_S3_STATE
+    PULUMI_CONFIG_PASSPHRASE: ""
+    AWS_DEFAULT_REGION: {@ AWS_REGION @}
+
+deploy:
+  stage: deploy
+  image: python:3.11
+  only:
+    - {@ ENV_NAME @}
+  when: manual
+  script:
+    - curl -fsSL https://get.pulumi.com | sh && export PATH="$HOME/.pulumi/bin:$PATH"
+    - curl -fsSL https://github.com/open-policy-agent/opa/releases/download/v0.68.0/opa_linux_amd64_static
+        -o /usr/local/bin/opa && chmod +x /usr/local/bin/opa
+    - cd pulumi
+    - pip install -r requirements.txt -q
+    - pulumi stack select $WORKSPACE 2>/dev/null || pulumi stack init $WORKSPACE
+    - pulumi config set {@ PROJECT_NAME @}:cloud_provider {@ CLOUD_PROVIDER @} --stack $WORKSPACE
+    - pulumi config set {@ PROJECT_NAME @}:secret_id $SM_SECRET --stack $WORKSPACE --plaintext
+    - pulumi config set startup_code_version "$CI_COMMIT_SHA" --stack $WORKSPACE
+    - pulumi up --yes --stack $WORKSPACE
+    - BUCKET=$(pulumi stack output bucket_name --stack $WORKSPACE)
+    - cd ..
+    - CI_DEPLOY=true CLOUD=aws GIT_SHA=$CI_COMMIT_SHA AWS_REGION={@ AWS_REGION @} S3_BUCKET=$BUCKET
+      bash scripts/publish_policy.sh
+    - ASG=$(cd pulumi && pulumi stack output asg_name --stack $WORKSPACE)
+    - aws autoscaling start-instance-refresh --auto-scaling-group-name "$ASG"
+      --strategy Rolling --preferences '{"MinHealthyPercentage":50,"InstanceWarmup":180}' || true
+  environment:
+    name: $WORKSPACE
+  variables:
+    PULUMI_BACKEND_URL: $PULUMI_S3_STATE
+    PULUMI_CONFIG_PASSPHRASE: ""
+    AWS_DEFAULT_REGION: {@ AWS_REGION @}
+
+{% endif %}

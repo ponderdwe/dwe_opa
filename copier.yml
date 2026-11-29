@@ -1,0 +1,210 @@
+_dwe_hub:
+  hub_name: opa
+  display_name: "OPA Authorization Service"
+  description: "Open Policy Agent RBAC service — shared + per-system policies, signed bundles from S3/Blob, internal NLB/LB, 2+ VMs"
+  icon: "shield-check"
+  git_providers:
+    - github
+    - gitlab
+  cloud_providers:
+    - aws
+    - azure
+  services:
+    - name: OPA
+      description: "Authorization API — POST /v1/data/authz/allow on port 8181"
+    - name: Internal Load Balancer
+      description: "Internal NLB (AWS) or Standard LB (Azure) on TCP 8181"
+  kg_pulumi_outputs:
+    opa_endpoint: opa_endpoint
+    asg_name: asg_name
+  ci_templates:
+    github: ci-templates/github.yaml
+    gitlab: ci-templates/gitlab.yaml
+  required_secrets:
+    # ── CI secrets: AWS ────────────────────────────────────────────────────────
+    - key: AWS_ACCESS_KEY_ID
+      description: "AWS access key for Pulumi + ASG operations"
+      destination: ci
+      cloud_provider: aws
+    - key: AWS_SECRET_ACCESS_KEY
+      description: "AWS secret key"
+      destination: ci
+      cloud_provider: aws
+    - key: PULUMI_S3_STATE
+      description: "S3 URL for Pulumi state backend, e.g. s3://my-pulumi-state-bucket"
+      destination: ci
+      cloud_provider: aws
+    # ── CI secrets: Azure ──────────────────────────────────────────────────────
+    - key: AZURE_CLIENT_ID
+      description: "Service principal client ID"
+      destination: ci
+      cloud_provider: azure
+    - key: AZURE_CLIENT_SECRET
+      description: "Service principal client secret"
+      destination: ci
+      cloud_provider: azure
+    - key: AZURE_TENANT_ID
+      description: "Azure AD tenant ID"
+      destination: ci
+      cloud_provider: azure
+    - key: AZURE_SUBSCRIPTION_ID
+      description: "Azure subscription ID"
+      destination: ci
+      cloud_provider: azure
+    - key: AZURE_STORAGE_ACCOUNT
+      description: "Storage account name for Pulumi state backend"
+      destination: ci
+      cloud_provider: azure
+    - key: PULUMI_AZURE_STATE
+      description: "Azure Blob Storage URL for Pulumi state, e.g. azblob://deploy-state/opa-state"
+      destination: ci
+      cloud_provider: azure
+    - key: RESOURCE_GROUP
+      description: "Azure resource group name"
+      destination: ci
+      cloud_provider: azure
+    - key: KEY_VAULT_NAME
+      description: "Azure Key Vault holding the DWE_DEPLOY_OPA secret"
+      destination: ci
+      cloud_provider: azure
+    # ── Secrets Manager / Key Vault: DWE_DEPLOY_OPA ───────────────────────────
+    - key: VPC_ID
+      description: "VPC ID for VM and NLB subnets (AWS)"
+      destination: secrets_manager
+      cloud_provider: aws
+    - key: SUBNET_IDS
+      description: "JSON array of private subnet IDs for the ASG and NLB, e.g. [\"subnet-aaa\",\"subnet-bbb\"] (AWS)"
+      destination: secrets_manager
+      cloud_provider: aws
+    - key: KEY_NAME
+      description: "EC2 key pair name for emergency SSH access via SSM (AWS)"
+      destination: secrets_manager
+      cloud_provider: aws
+    - key: VNET_ID
+      description: "Azure VNet ID (Azure)"
+      destination: secrets_manager
+      cloud_provider: azure
+    - key: VM_SUBNET_ID
+      description: "Subnet ID for the VMSS (Azure)"
+      destination: secrets_manager
+      cloud_provider: azure
+    - key: SSH_PUBLIC_KEY
+      description: "SSH public key for VMSS emergency access (Azure)"
+      destination: secrets_manager
+      cloud_provider: azure
+    - key: OPA_SIGNING_PUBLIC_KEY
+      description: "RS256 public key PEM for OPA bundle verification. Generate: openssl rsa -pubout"
+      destination: secrets_manager
+    - key: OPA_CLIENT_TOKENS
+      description: "Comma-separated list of Bearer tokens that client services use to call OPA"
+      destination: secrets_manager
+  optional_secrets:
+    - key: CLIENT_SOURCE_CIDRS
+      description: "Comma-separated CIDRs allowed to reach OPA port 8181 (defaults to 10.0.0.0/8)"
+      destination: secrets_manager
+    - key: MONITORING_SOURCE_CIDRS
+      description: "Comma-separated CIDRs allowed to reach OPA diagnostics port 8282 (defaults to 10.0.0.0/8)"
+      destination: secrets_manager
+    - key: KG_API_HOST
+      description: "Deploy Management API host"
+      destination: secrets_manager
+    - key: KG_API_TOKEN
+      description: "Bearer token for Deploy Management API"
+      destination: secrets_manager
+
+_templates_suffix: .jinja
+
+_exclude:
+  - copier.yml
+  - README.md
+  - .git
+  - .env
+  - .gitignore
+  - opa/policies/authz/systems/.gitignore
+  - opa/data/systems/.gitignore
+  - __pycache__
+  - "*.pyc"
+  - "*.pyo"
+  - "pulumi/dwe-hydration.yaml"
+
+_skip_if_exists:
+  - .env.example
+
+project_name:
+  type: str
+  help: "Client project slug for cloud resource naming (lowercase, hyphens)"
+  validator: "{% if not (project_name | regex_search('^[a-z][a-z0-9-]+$')) %}Must be lowercase letters, numbers, hyphens{% endif %}"
+
+git_repo_url:
+  type: str
+  default: ""
+  when: false
+
+adapter_name:
+  type: str
+  default: dwe_opa
+  when: false
+
+adapter_version:
+  type: str
+  default: v1.0.0
+  when: false
+
+environments:
+  type: yaml
+  default: "[dev, prod]"
+  help: "List of deployment environments"
+
+cloud_provider:
+  type: str
+  default: aws
+  choices:
+    - aws
+    - azure
+  when: false
+
+azure_location:
+  type: str
+  default: eastus
+  when: false
+
+aws_region:
+  type: str
+  default: us-east-1
+  x_dwe_editable: true
+  x_dwe_per_env: false
+
+instance_type:
+  type: str
+  default: t3.small
+  help: "VM instance type. t3.small (AWS) or Standard_B2s (Azure) is sufficient for OPA."
+  x_dwe_editable: true
+  x_dwe_per_env: false
+
+instance_count:
+  type: int
+  default: 2
+  help: "Number of OPA VM instances. Minimum 2 for HA."
+  x_dwe_editable: true
+  x_dwe_per_env: true
+
+opa_version:
+  type: str
+  default: "0.68.0"
+  help: "Pinned OPA version installed on each VM."
+  x_dwe_editable: true
+  x_dwe_per_env: false
+
+systems:
+  type: str
+  default: "example_system"
+  help: "Comma-separated list of system names. Each generates a bundle entry in the OPA config. Use new_system.sh to add a system."
+  x_dwe_editable: true
+  x_dwe_per_env: false
+
+secret_id:
+  type: str
+  default: "DWE_DEPLOY_OPA"
+  help: "Secret name in AWS Secrets Manager / Azure Key Vault holding all runtime credentials."
+  x_dwe_editable: true
+  x_dwe_per_env: false

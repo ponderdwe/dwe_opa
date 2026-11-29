@@ -1,0 +1,303 @@
+# GitHub Actions — two-path deploy for branch {@ ENV_NAME @} → workspace {@ WORKSPACE_NAME @}
+#
+# Path 1 — pulumi/** or opa/** changed  → pulumi preview (PR) or pulumi up (push)
+# Path 2 — policy/data files changed,   → ASG instance refresh / VMSS reimage
+#           pulumi NOT changed
+#
+# Required repository secrets:
+{% if CLOUD_PROVIDER == "azure" %}
+#   AZURE_CLIENT_ID, AZURE_CLIENT_SECRET, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+#   AZURE_STORAGE_ACCOUNT, PULUMI_AZURE_STATE
+#   RESOURCE_GROUP, KEY_VAULT_NAME
+{% else %}
+#   AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+#   PULUMI_S3_STATE
+{% endif %}
+#
+# OPA-specific:
+#   OPA_SIGNING_KEY_ID   — Secrets Manager / Key Vault secret with the RS256 private key
+#   S3_BUCKET / AZURE_STORAGE_ACCOUNT — target bundle store
+#   GIT_SHA              — set automatically by CI
+
+name: Deploy OPA — {@ ENV_NAME @}
+
+on:
+  push:
+    branches: ["{@ ENV_NAME @}"]
+  pull_request:
+    branches: ["{@ ENV_NAME @}"]
+
+env:
+  WORKSPACE: {@ WORKSPACE_NAME @}
+  SM_SECRET: {@ SECRET_NAME @}
+  OPA_SIGNING_KEY_ID: opa-signing-key
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      infra:   ${{ steps.filter.outputs.infra }}
+      policy:  ${{ steps.filter.outputs.policy }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          token: ""
+          filters: |
+            infra:
+              - 'pulumi/**'
+              - 'opa/bootstrap/**'
+            policy:
+              - 'opa/policies/**'
+              - 'opa/data/**'
+              - '!pulumi/**'
+
+  # ── PR + push: OPA format/lint/test ───────────────────────────────────────
+  opa-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OPA
+        run: |
+          curl -fsSL https://github.com/open-policy-agent/opa/releases/download/v0.68.0/opa_linux_amd64_static \
+            -o /usr/local/bin/opa
+          chmod +x /usr/local/bin/opa
+      - name: Lint + test
+        run: |
+          cd opa
+          opa fmt --diff --fail policies/
+          opa check --strict policies/
+          opa test policies/ data/ -v
+
+  # ── PR: preview infra changes ──────────────────────────────────────────────
+  pulumi-preview:
+    needs: [detect-changes, opa-test]
+    if: github.event_name == 'pull_request' && needs.detect-changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Pulumi CLI
+        run: curl -fsSL https://get.pulumi.com | sh && echo "$HOME/.pulumi/bin" >> $GITHUB_PATH
+{% if CLOUD_PROVIDER == "azure" %}
+      - uses: azure/login@v2
+        with:
+          creds: '{"clientId":"${{ secrets.AZURE_CLIENT_ID }}","clientSecret":"${{ secrets.AZURE_CLIENT_SECRET }}","tenantId":"${{ secrets.AZURE_TENANT_ID }}","subscriptionId":"${{ secrets.AZURE_SUBSCRIPTION_ID }}"}'
+      - name: Init stack and set config
+        run: |
+          pulumi stack select ${{ env.WORKSPACE }} 2>/dev/null || pulumi stack init ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:environment  ${{ env.WORKSPACE }}   --stack ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:secret_id    ${{ env.SM_SECRET }}   --stack ${{ env.WORKSPACE }} --plaintext
+          pulumi config set {@ PROJECT_NAME @}:key_vault_name  ${{ secrets.KEY_VAULT_NAME }}  --stack ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:resource_group  ${{ secrets.RESOURCE_GROUP }}  --stack ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:subscription_id ${{ secrets.AZURE_SUBSCRIPTION_ID }} --stack ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:cloud_provider {@ CLOUD_PROVIDER @} --stack ${{ env.WORKSPACE }}
+{% if INSTANCE_TYPE %}
+          pulumi config set {@ PROJECT_NAME @}:instance_type "{@ INSTANCE_TYPE @}" --stack ${{ env.WORKSPACE }}
+{% endif %}
+{% if INSTANCE_COUNT %}
+          pulumi config set {@ PROJECT_NAME @}:instance_count "{@ INSTANCE_COUNT @}" --stack ${{ env.WORKSPACE }}
+{% endif %}
+{% if SYSTEMS %}
+          pulumi config set {@ PROJECT_NAME @}:systems "{@ SYSTEMS @}" --stack ${{ env.WORKSPACE }}
+{% endif %}
+        working-directory: pulumi
+        env:
+          PULUMI_BACKEND_URL: ${{ secrets.PULUMI_AZURE_STATE }}
+          AZURE_STORAGE_ACCOUNT: ${{ secrets.AZURE_STORAGE_ACCOUNT }}
+          PULUMI_CONFIG_PASSPHRASE: ""
+      - uses: pulumi/actions@v5
+        with:
+          command: preview
+          stack-name: ${{ env.WORKSPACE }}
+          work-dir: pulumi
+          cloud-url: ${{ secrets.PULUMI_AZURE_STATE }}
+        env:
+          AZURE_STORAGE_ACCOUNT: ${{ secrets.AZURE_STORAGE_ACCOUNT }}
+          ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          ARM_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          PULUMI_CONFIG_PASSPHRASE: ""
+{% else %}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: {@ AWS_REGION @}
+      - name: Init stack and set config
+        run: |
+          pulumi stack select ${{ env.WORKSPACE }} 2>/dev/null || pulumi stack init ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:cloud_provider {@ CLOUD_PROVIDER @} --stack ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:secret_id ${{ env.SM_SECRET }} --stack ${{ env.WORKSPACE }} --plaintext
+{% if INSTANCE_TYPE %}
+          pulumi config set {@ PROJECT_NAME @}:instance_type "{@ INSTANCE_TYPE @}" --stack ${{ env.WORKSPACE }}
+{% endif %}
+{% if SYSTEMS %}
+          pulumi config set {@ PROJECT_NAME @}:systems "{@ SYSTEMS @}" --stack ${{ env.WORKSPACE }}
+{% endif %}
+        working-directory: pulumi
+        env:
+          PULUMI_BACKEND_URL: ${{ secrets.PULUMI_S3_STATE }}
+          PULUMI_CONFIG_PASSPHRASE: ""
+      - uses: pulumi/actions@v5
+        with:
+          command: preview
+          stack-name: ${{ env.WORKSPACE }}
+          work-dir: pulumi
+          cloud-url: ${{ secrets.PULUMI_S3_STATE }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: {@ AWS_REGION @}
+          PULUMI_CONFIG_PASSPHRASE: ""
+{% endif %}
+
+  # ── Push: apply infra + publish policy bundle ──────────────────────────────
+  pulumi-apply:
+    needs: [detect-changes, opa-test]
+    if: github.event_name == 'push' && needs.detect-changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Pulumi CLI + OPA
+        run: |
+          curl -fsSL https://get.pulumi.com | sh && echo "$HOME/.pulumi/bin" >> $GITHUB_PATH
+          curl -fsSL https://github.com/open-policy-agent/opa/releases/download/v0.68.0/opa_linux_amd64_static \
+            -o /usr/local/bin/opa && chmod +x /usr/local/bin/opa
+{% if CLOUD_PROVIDER == "azure" %}
+      - uses: azure/login@v2
+        with:
+          creds: '{"clientId":"${{ secrets.AZURE_CLIENT_ID }}","clientSecret":"${{ secrets.AZURE_CLIENT_SECRET }}","tenantId":"${{ secrets.AZURE_TENANT_ID }}","subscriptionId":"${{ secrets.AZURE_SUBSCRIPTION_ID }}"}'
+      - name: Deploy infra
+        run: |
+          pulumi stack select ${{ env.WORKSPACE }} 2>/dev/null || pulumi stack init ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:environment  ${{ env.WORKSPACE }}                    --stack ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:secret_id    ${{ env.SM_SECRET }}                    --stack ${{ env.WORKSPACE }} --plaintext
+          pulumi config set {@ PROJECT_NAME @}:key_vault_name  ${{ secrets.KEY_VAULT_NAME }}        --stack ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:resource_group  ${{ secrets.RESOURCE_GROUP }}        --stack ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:subscription_id ${{ secrets.AZURE_SUBSCRIPTION_ID }} --stack ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:cloud_provider {@ CLOUD_PROVIDER @}                  --stack ${{ env.WORKSPACE }}
+{% if SYSTEMS %}
+          pulumi config set {@ PROJECT_NAME @}:systems "{@ SYSTEMS @}" --stack ${{ env.WORKSPACE }}
+{% endif %}
+          pulumi config set startup_code_version "${{ github.sha }}" --stack ${{ env.WORKSPACE }}
+          pulumi up --yes --stack ${{ env.WORKSPACE }}
+        working-directory: pulumi
+        env:
+          PULUMI_BACKEND_URL: ${{ secrets.PULUMI_AZURE_STATE }}
+          AZURE_STORAGE_ACCOUNT: ${{ secrets.AZURE_STORAGE_ACCOUNT }}
+          ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          ARM_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          PULUMI_CONFIG_PASSPHRASE: ""
+      - name: Publish policy bundle
+        run: |
+          CI_DEPLOY=true \
+          CLOUD=azure \
+          GIT_SHA=${{ github.sha }} \
+          OPA_SIGNING_KEY_ID=${{ env.OPA_SIGNING_KEY_ID }} \
+          AZURE_STORAGE_ACCOUNT=${{ secrets.AZURE_STORAGE_ACCOUNT }} \
+          AZURE_KEY_VAULT=${{ secrets.KEY_VAULT_NAME }} \
+          bash scripts/publish_policy.sh
+      - name: Reimage VMSS
+        run: |
+          VMSS_NAME=$(az vmss list --resource-group ${{ secrets.RESOURCE_GROUP }} \
+            --query "[?tags.Project=='{@ PROJECT_NAME @}' && tags.Environment=='{@ WORKSPACE_NAME @}' && tags.ManagedBy=='Pulumi'].name | [0]" -o tsv)
+          az vmss reimage --resource-group ${{ secrets.RESOURCE_GROUP }} --name "$VMSS_NAME" --no-wait || true
+{% else %}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: {@ AWS_REGION @}
+      - name: Deploy infra
+        run: |
+          pulumi stack select ${{ env.WORKSPACE }} 2>/dev/null || pulumi stack init ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:cloud_provider {@ CLOUD_PROVIDER @} --stack ${{ env.WORKSPACE }}
+          pulumi config set {@ PROJECT_NAME @}:secret_id ${{ env.SM_SECRET }} --stack ${{ env.WORKSPACE }} --plaintext
+{% if SYSTEMS %}
+          pulumi config set {@ PROJECT_NAME @}:systems "{@ SYSTEMS @}" --stack ${{ env.WORKSPACE }}
+{% endif %}
+          pulumi config set startup_code_version "${{ github.sha }}" --stack ${{ env.WORKSPACE }}
+          pulumi up --yes --stack ${{ env.WORKSPACE }}
+        working-directory: pulumi
+        env:
+          PULUMI_BACKEND_URL: ${{ secrets.PULUMI_S3_STATE }}
+          PULUMI_CONFIG_PASSPHRASE: ""
+      - name: Publish policy bundle
+        run: |
+          CI_DEPLOY=true \
+          CLOUD=aws \
+          GIT_SHA=${{ github.sha }} \
+          AWS_REGION={@ AWS_REGION @} \
+          OPA_SIGNING_KEY_ID=${{ env.OPA_SIGNING_KEY_ID }} \
+          S3_BUCKET=$(cd ../pulumi && pulumi stack output bucket_name --stack ${{ env.WORKSPACE }}) \
+          bash scripts/publish_policy.sh
+        env:
+          PULUMI_BACKEND_URL: ${{ secrets.PULUMI_S3_STATE }}
+          PULUMI_CONFIG_PASSPHRASE: ""
+      - name: Trigger ASG instance refresh
+        run: |
+          ASG_NAME=$(cd pulumi && pulumi stack output asg_name --stack ${{ env.WORKSPACE }})
+          aws autoscaling start-instance-refresh \
+            --auto-scaling-group-name "$ASG_NAME" \
+            --strategy Rolling \
+            --preferences '{"MinHealthyPercentage":50,"InstanceWarmup":180}' || true
+        env:
+          PULUMI_BACKEND_URL: ${{ secrets.PULUMI_S3_STATE }}
+          PULUMI_CONFIG_PASSPHRASE: ""
+{% endif %}
+
+  # ── Push: republish policy when only opa/** changed ───────────────────────
+  republish-policy:
+    needs: [detect-changes, opa-test]
+    if: >
+      github.event_name == 'push' &&
+      needs.detect-changes.outputs.policy == 'true' &&
+      needs.detect-changes.outputs.infra != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OPA
+        run: |
+          curl -fsSL https://github.com/open-policy-agent/opa/releases/download/v0.68.0/opa_linux_amd64_static \
+            -o /usr/local/bin/opa && chmod +x /usr/local/bin/opa
+{% if CLOUD_PROVIDER == "azure" %}
+      - uses: azure/login@v2
+        with:
+          creds: '{"clientId":"${{ secrets.AZURE_CLIENT_ID }}","clientSecret":"${{ secrets.AZURE_CLIENT_SECRET }}","tenantId":"${{ secrets.AZURE_TENANT_ID }}","subscriptionId":"${{ secrets.AZURE_SUBSCRIPTION_ID }}"}'
+      - name: Publish policy bundle
+        run: |
+          CI_DEPLOY=true \
+          CLOUD=azure \
+          GIT_SHA=${{ github.sha }} \
+          OPA_SIGNING_KEY_ID=${{ env.OPA_SIGNING_KEY_ID }} \
+          AZURE_STORAGE_ACCOUNT=${{ secrets.AZURE_STORAGE_ACCOUNT }} \
+          AZURE_KEY_VAULT=${{ secrets.KEY_VAULT_NAME }} \
+          bash scripts/publish_policy.sh
+{% else %}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: {@ AWS_REGION @}
+      - name: Publish policy bundle
+        run: |
+          CI_DEPLOY=true \
+          CLOUD=aws \
+          GIT_SHA=${{ github.sha }} \
+          AWS_REGION={@ AWS_REGION @} \
+          OPA_SIGNING_KEY_ID=${{ env.OPA_SIGNING_KEY_ID }} \
+          S3_BUCKET={@ BUCKET_NAME @} \
+          bash scripts/publish_policy.sh
+{% endif %}
