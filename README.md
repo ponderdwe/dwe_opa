@@ -110,7 +110,7 @@ dwe_opa/
 │   ├── schemas/                ← JSON Schema for data validation
 │   ├── server/
 │   │   ├── api_authz.rego      ← API lock-down (local file on VM)
-│   │   └── log_mask.rego       ← masks emails in decision logs (local file on VM)
+│   │   └── log_mask.rego       ← masks emails and person keys in decision logs (local file on VM)
 │   ├── local/
 │   │   └── tokens.json         ← dev tokens for docker-compose
 │   └── scripts/
@@ -320,7 +320,7 @@ bash scripts/smoke_test.sh http://internal-lb:8181 my-client-token
 ## Observability
 
 - Decision logs and status shipped to CloudWatch (AWS) or Log Analytics (Azure).
-- Emails in decision logs are replaced with `[masked]` (`opa/server/log_mask.rego`). Request paths are logged as sent, so never put an email in the URL path.
+- Emails and `authz.access` person keys (such as employee IDs) in decision logs are replaced with `[masked]` (`opa/server/log_mask.rego`). Request paths are logged as sent, so never put either in the URL path.
 - Metrics at `:8282/metrics`.
 - Recommended alerts:
   - Unhealthy LB backends.

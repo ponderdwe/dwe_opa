@@ -40,3 +40,33 @@ test_masks_string_result if {
 test_nothing_to_mask if {
 	_masked({"input": {"action": "read"}, "result": false}) == {}
 }
+
+test_masks_access_person_keys if {
+	m := _masked({
+		"input": {
+			"subject": {"key": "E1001", "roles": ["teacher"]},
+			"record": {"key": "page-1", "rules": [
+				{"level": "view", "conditions": {}, "person": "E1001"},
+				{"level": "view", "conditions": {}, "person": "E2002"},
+				{"level": "edit", "conditions": {"school": ["104"]}, "person": null},
+			]},
+		},
+		"result": {"subject": {"key": "E1001"}, "revision": 1},
+	})
+	m == {
+		"/input": {
+			"subject": {"key": "[masked]", "roles": ["teacher"]},
+			"record": {"key": "page-1", "rules": [
+				{"level": "view", "conditions": {}, "person": "[masked]"},
+				{"level": "view", "conditions": {}, "person": "[masked]"},
+				{"level": "edit", "conditions": {"school": ["104"]}, "person": null},
+			]},
+		},
+		"/result": {"subject": {"key": "[masked]"}, "revision": 1},
+	}
+}
+
+test_masks_person_key_as_the_whole_result if {
+	m := _masked({"input": {"subject": {"key": "E1001"}}, "result": "E1001"})
+	m["/result"] == "[masked]"
+}
