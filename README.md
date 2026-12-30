@@ -40,7 +40,7 @@ curl -s -X POST http://localhost:8181/v1/data/authz/allow \
 Run the full test suite:
 ```bash
 docker-compose run --rm opa-test
-# or locally: cd opa && opa test policies/ server/ testdata/ -v
+# or locally: cd opa && opa test policies/ server/ tests/ testdata/ -v
 ```
 
 Change the token: edit `opa/local/tokens.json`.
@@ -102,9 +102,11 @@ dwe_opa/
 │   ├── policies/authz/
 │   │   ├── policy.rego         ← shared RBAC engine (package authz)
 │   │   ├── policy_test.rego
+│   │   ├── access/             ← authz.access, for apps using dwe-portal-access
 │   │   └── systems/
 │   │       ├── _template/      ← copy to add a new system
 │   │       └── example_system/
+│   ├── tests/access/           ← matching cases shared with dwe-portal-access
 │   ├── schemas/                ← JSON Schema for data validation
 │   ├── server/
 │   │   ├── api_authz.rego      ← API lock-down (local file on VM)
@@ -205,6 +207,12 @@ One bucket (AWS) or storage account (Azure) per deployment, with versioning.
 (Azure Blob paths are relative to the `opa` container.)
 
 **Signing:** RS256. Private key in Secrets Manager / Key Vault, readable by CI and pipeline only. Public key in OPA config on VMs.
+
+### Apps using dwe-portal-access (`authz.access`)
+
+The DWE Portal and Track use the `dwe-portal-access` package, which asks `authz.access` (`opa/policies/authz/access/`) at `/v1/data/authz/access/{permissions,allow,hidden,revision}`. Each query carries everything the policy needs (the person's facts, rules, grants, record types and the app's date), so these apps publish no data bundle, hold no signing key, and need only a client token. The policy reads no `data` and holds no people. The input is documented at the top of `policy.rego`.
+
+`opa/tests/access/matching_cases.json` is shared with `dwe-portal-access`, which runs the same cases against its Python matcher and fails if its copy differs from this one. Change both together.
 
 ---
 

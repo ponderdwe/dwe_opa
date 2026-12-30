@@ -1,0 +1,1456 @@
+{
+  "_about": "Matching cases shared by dwe_opa's authz.access and dwe-portal-access's Python matcher. Keep both copies identical.",
+  "cases": [
+    {
+      "name": "no rules: open at the type's permissions",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [],
+      "expect": {
+        "view": true,
+        "edit": false
+      }
+    },
+    {
+      "name": "no rules: editor edits",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:view",
+          "page:edit"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [],
+      "expect": {
+        "view": true,
+        "edit": true
+      }
+    },
+    {
+      "name": "every condition must hold",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {
+          "uncommon_role": [
+            "10"
+          ],
+          "region": [
+            "NJ"
+          ]
+        },
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {
+            "uncommon_role": [
+              "10"
+            ],
+            "region": [
+              "NYC"
+            ]
+          },
+          "person": null,
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": false,
+        "edit": false
+      }
+    },
+    {
+      "name": "all conditions hold",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {
+          "uncommon_role": [
+            "10"
+          ],
+          "region": [
+            "NYC"
+          ]
+        },
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {
+            "uncommon_role": [
+              "10"
+            ],
+            "region": [
+              "NYC"
+            ]
+          },
+          "person": null,
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": false
+      }
+    },
+    {
+      "name": "any value of a condition",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {
+          "gradespan": [
+            "MS"
+          ]
+        },
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {
+            "gradespan": [
+              "HS",
+              "MS"
+            ]
+          },
+          "person": null,
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": false
+      }
+    },
+    {
+      "name": "rules at a level are alternatives",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {
+          "school": [
+            "105"
+          ]
+        },
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {
+            "school": [
+              "104"
+            ]
+          },
+          "person": null,
+          "expires_on": null
+        },
+        {
+          "level": "view",
+          "conditions": {
+            "school": [
+              "105"
+            ]
+          },
+          "person": null,
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": false
+      }
+    },
+    {
+      "name": "the role is the attribute role",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [
+          "esoy:admin",
+          "teacher"
+        ],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {
+            "role": [
+              "teacher"
+            ]
+          },
+          "person": null,
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": false
+      }
+    },
+    {
+      "name": "an attribute named role is not the role",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {
+          "role": [
+            "teacher"
+          ]
+        },
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {
+            "role": [
+              "teacher"
+            ]
+          },
+          "person": null,
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": false,
+        "edit": false
+      }
+    },
+    {
+      "name": "person rule names them",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {},
+          "person": "E1",
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": false
+      }
+    },
+    {
+      "name": "person rule names someone else",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {},
+          "person": "E2",
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": false,
+        "edit": false
+      }
+    },
+    {
+      "name": "expiry: last day inclusive",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {},
+          "person": "E1",
+          "expires_on": "2027-01-15"
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": false
+      }
+    },
+    {
+      "name": "expiry: the day after",
+      "kind": "record",
+      "today": "2027-01-16",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {},
+          "person": "E1",
+          "expires_on": "2027-01-15"
+        }
+      ],
+      "expect": {
+        "view": false,
+        "edit": false
+      }
+    },
+    {
+      "name": "an expired rule keeps the level restricted",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {},
+          "person": "E2",
+          "expires_on": "2027-01-14"
+        }
+      ],
+      "expect": {
+        "view": false,
+        "edit": false
+      }
+    },
+    {
+      "name": "only edit rules: viewers view, only matching editors edit",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:view",
+          "page:edit"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "edit",
+          "conditions": {},
+          "person": "E2",
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": false
+      }
+    },
+    {
+      "name": "only edit rules: matching editor",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:view",
+          "page:edit"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "edit",
+          "conditions": {},
+          "person": "E1",
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": true
+      }
+    },
+    {
+      "name": "edit access gives view",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {
+          "school": [
+            "105"
+          ]
+        },
+        "is_superuser": false,
+        "permissions": [
+          "page:view",
+          "page:edit"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {
+            "school": [
+              "104"
+            ]
+          },
+          "person": null,
+          "expires_on": null
+        },
+        {
+          "level": "edit",
+          "conditions": {},
+          "person": "E1",
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": true
+      }
+    },
+    {
+      "name": "view rules don't restrict edit",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {
+          "school": [
+            "105"
+          ]
+        },
+        "is_superuser": false,
+        "permissions": [
+          "page:view",
+          "page:edit"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {
+            "school": [
+              "104"
+            ]
+          },
+          "person": null,
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": true
+      }
+    },
+    {
+      "name": "ceiling: a matching view rule without the view permission",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {
+          "school": [
+            "104"
+          ]
+        },
+        "is_superuser": false,
+        "permissions": []
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {
+            "school": [
+              "104"
+            ]
+          },
+          "person": null,
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": false,
+        "edit": false
+      }
+    },
+    {
+      "name": "ceiling: a matching edit rule without the edit permission",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "edit",
+          "conditions": {},
+          "person": "E1",
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": false
+      }
+    },
+    {
+      "name": "manage permission bypasses rules",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:manage"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {},
+          "person": "E2",
+          "expires_on": null
+        },
+        {
+          "level": "edit",
+          "conditions": {},
+          "person": "E2",
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": true
+      }
+    },
+    {
+      "name": "superuser bypasses rules",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": true,
+        "permissions": []
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {},
+          "person": "E2",
+          "expires_on": null
+        },
+        {
+          "level": "edit",
+          "conditions": {},
+          "person": "E2",
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": true
+      }
+    },
+    {
+      "name": "a group rule without conditions matches nobody",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {
+          "school": [
+            "104"
+          ]
+        },
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {},
+          "person": null,
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": false,
+        "edit": false
+      }
+    },
+    {
+      "name": "not in the directory: no group rule matches",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {
+            "school": [
+              "104"
+            ]
+          },
+          "person": null,
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": false,
+        "edit": false
+      }
+    },
+    {
+      "name": "not in the directory: a person rule still matches",
+      "kind": "record",
+      "today": "2027-01-15",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false,
+        "permissions": [
+          "page:view"
+        ]
+      },
+      "record_type": {
+        "view": "page:view",
+        "edit": "page:edit",
+        "manage": "page:manage"
+      },
+      "rules": [
+        {
+          "level": "view",
+          "conditions": {
+            "school": [
+              "104"
+            ]
+          },
+          "person": null,
+          "expires_on": null
+        },
+        {
+          "level": "view",
+          "conditions": {},
+          "person": "E1",
+          "expires_on": null
+        }
+      ],
+      "expect": {
+        "view": true,
+        "edit": false
+      }
+    },
+    {
+      "name": "a role's grants",
+      "kind": "permissions",
+      "subject": {
+        "key": "E1",
+        "roles": [
+          "teacher"
+        ],
+        "attributes": {},
+        "is_superuser": false
+      },
+      "declared": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read",
+        "rbac:manage"
+      ],
+      "grants": {
+        "teacher": [
+          "dataset:read",
+          "wiki:read"
+        ],
+        "school_admin": [
+          "dataset:read",
+          "dataset:write"
+        ],
+        "admin": [
+          "dataset:read",
+          "dataset:write",
+          "wiki:read",
+          "rbac:manage"
+        ]
+      },
+      "conditional_grants": [],
+      "expect": [
+        "dataset:read",
+        "wiki:read"
+      ]
+    },
+    {
+      "name": "several roles' grants",
+      "kind": "permissions",
+      "subject": {
+        "key": "E1",
+        "roles": [
+          "teacher",
+          "school_admin"
+        ],
+        "attributes": {},
+        "is_superuser": false
+      },
+      "declared": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read",
+        "rbac:manage"
+      ],
+      "grants": {
+        "teacher": [
+          "dataset:read",
+          "wiki:read"
+        ],
+        "school_admin": [
+          "dataset:read",
+          "dataset:write"
+        ],
+        "admin": [
+          "dataset:read",
+          "dataset:write",
+          "wiki:read",
+          "rbac:manage"
+        ]
+      },
+      "conditional_grants": [],
+      "expect": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read"
+      ]
+    },
+    {
+      "name": "no roles, no permissions",
+      "kind": "permissions",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": false
+      },
+      "declared": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read",
+        "rbac:manage"
+      ],
+      "grants": {
+        "teacher": [
+          "dataset:read",
+          "wiki:read"
+        ],
+        "school_admin": [
+          "dataset:read",
+          "dataset:write"
+        ],
+        "admin": [
+          "dataset:read",
+          "dataset:write",
+          "wiki:read",
+          "rbac:manage"
+        ]
+      },
+      "conditional_grants": [],
+      "expect": []
+    },
+    {
+      "name": "a role the app doesn't have",
+      "kind": "permissions",
+      "subject": {
+        "key": "E1",
+        "roles": [
+          "ghost"
+        ],
+        "attributes": {},
+        "is_superuser": false
+      },
+      "declared": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read",
+        "rbac:manage"
+      ],
+      "grants": {
+        "teacher": [
+          "dataset:read",
+          "wiki:read"
+        ],
+        "school_admin": [
+          "dataset:read",
+          "dataset:write"
+        ],
+        "admin": [
+          "dataset:read",
+          "dataset:write",
+          "wiki:read",
+          "rbac:manage"
+        ]
+      },
+      "conditional_grants": [],
+      "expect": []
+    },
+    {
+      "name": "grants limited to declared permissions",
+      "kind": "permissions",
+      "subject": {
+        "key": "E1",
+        "roles": [
+          "teacher"
+        ],
+        "attributes": {},
+        "is_superuser": false
+      },
+      "declared": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read",
+        "rbac:manage"
+      ],
+      "grants": {
+        "teacher": [
+          "dataset:read",
+          "retired:perm"
+        ]
+      },
+      "conditional_grants": [],
+      "expect": [
+        "dataset:read"
+      ]
+    },
+    {
+      "name": "conditional grant: attribute condition",
+      "kind": "permissions",
+      "subject": {
+        "key": "E1",
+        "roles": [
+          "teacher"
+        ],
+        "attributes": {
+          "job": [
+            "teacher",
+            "coordinator"
+          ]
+        },
+        "is_superuser": false
+      },
+      "declared": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read",
+        "rbac:manage"
+      ],
+      "grants": {
+        "teacher": [
+          "dataset:read",
+          "wiki:read"
+        ],
+        "school_admin": [
+          "dataset:read",
+          "dataset:write"
+        ],
+        "admin": [
+          "dataset:read",
+          "dataset:write",
+          "wiki:read",
+          "rbac:manage"
+        ]
+      },
+      "conditional_grants": [
+        {
+          "permission": "dataset:write",
+          "conditions": {
+            "job": [
+              "coordinator"
+            ]
+          },
+          "roles": []
+        }
+      ],
+      "expect": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read"
+      ]
+    },
+    {
+      "name": "conditional grant: every condition must hold",
+      "kind": "permissions",
+      "subject": {
+        "key": "E1",
+        "roles": [
+          "teacher"
+        ],
+        "attributes": {
+          "job": [
+            "coordinator"
+          ],
+          "school": [
+            "105"
+          ]
+        },
+        "is_superuser": false
+      },
+      "declared": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read",
+        "rbac:manage"
+      ],
+      "grants": {
+        "teacher": [
+          "dataset:read",
+          "wiki:read"
+        ],
+        "school_admin": [
+          "dataset:read",
+          "dataset:write"
+        ],
+        "admin": [
+          "dataset:read",
+          "dataset:write",
+          "wiki:read",
+          "rbac:manage"
+        ]
+      },
+      "conditional_grants": [
+        {
+          "permission": "dataset:write",
+          "conditions": {
+            "job": [
+              "coordinator"
+            ],
+            "school": [
+              "104"
+            ]
+          },
+          "roles": []
+        }
+      ],
+      "expect": [
+        "dataset:read",
+        "wiki:read"
+      ]
+    },
+    {
+      "name": "conditional grant: limited to roles, not held",
+      "kind": "permissions",
+      "subject": {
+        "key": "E1",
+        "roles": [
+          "teacher"
+        ],
+        "attributes": {
+          "job": [
+            "coordinator"
+          ]
+        },
+        "is_superuser": false
+      },
+      "declared": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read",
+        "rbac:manage"
+      ],
+      "grants": {
+        "teacher": [
+          "dataset:read",
+          "wiki:read"
+        ],
+        "school_admin": [
+          "dataset:read",
+          "dataset:write"
+        ],
+        "admin": [
+          "dataset:read",
+          "dataset:write",
+          "wiki:read",
+          "rbac:manage"
+        ]
+      },
+      "conditional_grants": [
+        {
+          "permission": "dataset:write",
+          "conditions": {
+            "job": [
+              "coordinator"
+            ]
+          },
+          "roles": [
+            "school_admin"
+          ]
+        }
+      ],
+      "expect": [
+        "dataset:read",
+        "wiki:read"
+      ]
+    },
+    {
+      "name": "conditional grant: limited to roles, held",
+      "kind": "permissions",
+      "subject": {
+        "key": "E1",
+        "roles": [
+          "teacher"
+        ],
+        "attributes": {
+          "job": [
+            "coordinator"
+          ]
+        },
+        "is_superuser": false
+      },
+      "declared": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read",
+        "rbac:manage"
+      ],
+      "grants": {
+        "teacher": [
+          "dataset:read",
+          "wiki:read"
+        ],
+        "school_admin": [
+          "dataset:read",
+          "dataset:write"
+        ],
+        "admin": [
+          "dataset:read",
+          "dataset:write",
+          "wiki:read",
+          "rbac:manage"
+        ]
+      },
+      "conditional_grants": [
+        {
+          "permission": "dataset:write",
+          "conditions": {
+            "job": [
+              "coordinator"
+            ]
+          },
+          "roles": [
+            "teacher"
+          ]
+        }
+      ],
+      "expect": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read"
+      ]
+    },
+    {
+      "name": "conditional grant: on the role attribute",
+      "kind": "permissions",
+      "subject": {
+        "key": "E1",
+        "roles": [
+          "teacher"
+        ],
+        "attributes": {},
+        "is_superuser": false
+      },
+      "declared": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read",
+        "rbac:manage"
+      ],
+      "grants": {
+        "teacher": [
+          "dataset:read",
+          "wiki:read"
+        ],
+        "school_admin": [
+          "dataset:read",
+          "dataset:write"
+        ],
+        "admin": [
+          "dataset:read",
+          "dataset:write",
+          "wiki:read",
+          "rbac:manage"
+        ]
+      },
+      "conditional_grants": [
+        {
+          "permission": "dataset:write",
+          "conditions": {
+            "role": [
+              "teacher"
+            ]
+          },
+          "roles": []
+        }
+      ],
+      "expect": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read"
+      ]
+    },
+    {
+      "name": "conditional grant: a permission no longer declared",
+      "kind": "permissions",
+      "subject": {
+        "key": "E1",
+        "roles": [
+          "teacher"
+        ],
+        "attributes": {
+          "job": [
+            "coordinator"
+          ]
+        },
+        "is_superuser": false
+      },
+      "declared": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read",
+        "rbac:manage"
+      ],
+      "grants": {
+        "teacher": [
+          "dataset:read",
+          "wiki:read"
+        ],
+        "school_admin": [
+          "dataset:read",
+          "dataset:write"
+        ],
+        "admin": [
+          "dataset:read",
+          "dataset:write",
+          "wiki:read",
+          "rbac:manage"
+        ]
+      },
+      "conditional_grants": [
+        {
+          "permission": "retired:perm",
+          "conditions": {
+            "job": [
+              "coordinator"
+            ]
+          },
+          "roles": []
+        }
+      ],
+      "expect": [
+        "dataset:read",
+        "wiki:read"
+      ]
+    },
+    {
+      "name": "conditional grant: without conditions gives nothing",
+      "kind": "permissions",
+      "subject": {
+        "key": "E1",
+        "roles": [
+          "teacher"
+        ],
+        "attributes": {},
+        "is_superuser": false
+      },
+      "declared": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read",
+        "rbac:manage"
+      ],
+      "grants": {
+        "teacher": [
+          "dataset:read",
+          "wiki:read"
+        ],
+        "school_admin": [
+          "dataset:read",
+          "dataset:write"
+        ],
+        "admin": [
+          "dataset:read",
+          "dataset:write",
+          "wiki:read",
+          "rbac:manage"
+        ]
+      },
+      "conditional_grants": [
+        {
+          "permission": "dataset:write",
+          "conditions": {},
+          "roles": []
+        }
+      ],
+      "expect": [
+        "dataset:read",
+        "wiki:read"
+      ]
+    },
+    {
+      "name": "superuser: every declared permission",
+      "kind": "permissions",
+      "subject": {
+        "key": "E1",
+        "roles": [],
+        "attributes": {},
+        "is_superuser": true
+      },
+      "declared": [
+        "dataset:read",
+        "dataset:write",
+        "wiki:read",
+        "rbac:manage"
+      ],
+      "grants": {
+        "teacher": [
+          "dataset:read",
+          "wiki:read"
+        ],
+        "school_admin": [
+          "dataset:read",
+          "dataset:write"
+        ],
+        "admin": [
+          "dataset:read",
+          "dataset:write",
+          "wiki:read",
+          "rbac:manage"
+        ]
+      },
+      "conditional_grants": [],
+      "expect": [
+        "dataset:read",
+        "dataset:write",
+        "rbac:manage",
+        "wiki:read"
+      ]
+    }
+  ]
+}

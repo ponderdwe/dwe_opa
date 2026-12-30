@@ -26,7 +26,7 @@ echo "=== Step 2: Strict check ==="
 opa check --strict policies/
 
 echo "=== Step 3: Tests ==="
-opa test policies/ server/ testdata/ -v
+opa test policies/ server/ tests/ testdata/ -v
 
 if [[ "${CI_DEPLOY:-false}" != "true" ]]; then
     echo "PR mode — skipping build and upload."

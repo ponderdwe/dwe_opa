@@ -71,7 +71,7 @@ jobs:
           cd opa
           opa fmt --diff --fail policies/
           opa check --strict policies/
-          opa test policies/ server/ testdata/ -v
+          opa test policies/ server/ tests/ testdata/ -v
 
   # ── PR: preview infra changes ──────────────────────────────────────────────
   pulumi-preview:

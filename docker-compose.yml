@@ -35,6 +35,8 @@ services:
       - /config/policies/authz/policy.rego
       - /config/policies/authz/meta.rego
       - /config/policies/authz/systems/example_system/policy.rego
+      # Access policy for apps using dwe-portal-access; reads only its input, so it needs no data.
+      - /config/policies/authz/access/policy.rego
       # API lock-down (local file — not in any bundle)
       - /config/server/api_authz.rego
       # Masks emails in decision logs (local file — not in any bundle)
@@ -78,6 +80,7 @@ services:
       - test
       - /config/policies
       - /config/server
+      - /config/tests
       - /config/testdata
       - -v
     volumes:
