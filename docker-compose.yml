@@ -37,6 +37,8 @@ services:
       - /config/policies/authz/systems/example_system/policy.rego
       # API lock-down (local file — not in any bundle)
       - /config/server/api_authz.rego
+      # Masks emails in decision logs (local file — not in any bundle)
+      - /config/server/log_mask.rego
       # Data: opa/data-example/ is used locally (opa/data/ is gitignored — real pipeline data).
       # data-example/shared/data.json          → data.shared.*
       # data-example/systems/<sys>/data.json   → data.systems.<sys>.*
@@ -75,6 +77,7 @@ services:
     command:
       - test
       - /config/policies
+      - /config/server
       - /config/testdata
       - -v
     volumes:

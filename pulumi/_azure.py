@@ -313,6 +313,9 @@ status:
 _api_authz_path = Path(__file__).parent.parent / "opa" / "server" / "api_authz.rego"
 _api_authz_content = _api_authz_path.read_text() if _api_authz_path.exists() else ""
 
+# No fallback: deploying without the mask would log emails.
+_log_mask_content = (Path(__file__).parent.parent / "opa" / "server" / "log_mask.rego").read_text()
+
 _dc_prod_path = Path(__file__).parent / "bootstrap" / "docker-compose.prod.yml"
 _dc_prod_content = _dc_prod_path.read_text() if _dc_prod_path.exists() else ""
 
@@ -352,6 +355,11 @@ OPACFG
 # API authz policy (local file — not in any bundle)
 cat > /etc/opa/server/api_authz.rego << 'REGO'
 {_api_authz_content}
+REGO
+
+# Decision-log masking (local file — not in any bundle)
+cat > /etc/opa/server/log_mask.rego << 'REGO'
+{_log_mask_content}
 REGO
 
 # Client tokens — written from Key Vault via Managed Identity

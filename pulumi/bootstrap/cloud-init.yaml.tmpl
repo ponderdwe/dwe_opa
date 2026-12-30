@@ -27,6 +27,12 @@ runcmd:
     {{ api_authz_rego }}
     REGO
 
+  # ── Write log_mask.rego (local file, NOT in any bundle) ───────────────────
+  - |
+    cat > /etc/opa/server/log_mask.rego << 'REGO'
+    {{ log_mask_rego }}
+    REGO
+
   # ── Fetch client tokens and write tokens.json ─────────────────────────────
   # (Cloud-specific: see _aws.py / _azure.py startup script builders)
 

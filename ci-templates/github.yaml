@@ -50,6 +50,7 @@ jobs:
             infra:
               - 'pulumi/**'
               - 'opa/bootstrap/**'
+              - 'opa/server/**'
             policy:
               - 'opa/policies/**'
               - 'opa/data/**'
@@ -70,7 +71,7 @@ jobs:
           cd opa
           opa fmt --diff --fail policies/
           opa check --strict policies/
-          opa test policies/ testdata/ -v
+          opa test policies/ server/ testdata/ -v
 
   # ── PR: preview infra changes ──────────────────────────────────────────────
   pulumi-preview:

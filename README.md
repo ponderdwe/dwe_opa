@@ -40,7 +40,7 @@ curl -s -X POST http://localhost:8181/v1/data/authz/allow \
 Run the full test suite:
 ```bash
 docker-compose run --rm opa-test
-# or locally: cd opa && opa test policies/ testdata/ -v
+# or locally: cd opa && opa test policies/ server/ testdata/ -v
 ```
 
 Change the token: edit `opa/local/tokens.json`.
@@ -107,7 +107,8 @@ dwe_opa/
 │   │       └── example_system/
 │   ├── schemas/                ← JSON Schema for data validation
 │   ├── server/
-│   │   └── api_authz.rego      ← API lock-down (local file on VM)
+│   │   ├── api_authz.rego      ← API lock-down (local file on VM)
+│   │   └── log_mask.rego       ← masks emails in decision logs (local file on VM)
 │   ├── local/
 │   │   └── tokens.json         ← dev tokens for docker-compose
 │   └── scripts/
@@ -311,6 +312,7 @@ bash scripts/smoke_test.sh http://internal-lb:8181 my-client-token
 ## Observability
 
 - Decision logs and status shipped to CloudWatch (AWS) or Log Analytics (Azure).
+- Emails in decision logs are replaced with `[masked]` (`opa/server/log_mask.rego`). Request paths are logged as sent, so never put an email in the URL path.
 - Metrics at `:8282/metrics`.
 - Recommended alerts:
   - Unhealthy LB backends.

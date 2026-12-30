@@ -3,7 +3,8 @@
 # Key differences from the root docker-compose.yml (local dev):
 #   - No local policy/data mounts — Rego and data come via signed bundles from S3/Blob.
 #   - --config-file drives bundle sources; /var/opa persists bundles across restarts.
-#   - /etc/opa mounted read-only: contains config.yaml, server/api_authz.rego, server/tokens.json.
+#   - /etc/opa mounted read-only: contains config.yaml, server/api_authz.rego,
+#     server/log_mask.rego, server/tokens.json.
 
 services:
   opa:
@@ -18,8 +19,9 @@ services:
       - --authorization=basic
       - --log-format=json
       - --log-level=info
-      # Local files (not in any bundle): API lock-down policy + client tokens.
+      # Local files (not in any bundle): API lock-down policy, decision-log masking + client tokens.
       - /etc/opa/server/api_authz.rego
+      - /etc/opa/server/log_mask.rego
       - /etc/opa/server/tokens.json
     ports:
       - "8181:8181"
