@@ -69,16 +69,15 @@ services:
       - opa
 
   # Run `docker-compose run --rm opa-test` to execute the full test suite.
-  # Runs against the same data files, so tests and server use identical data.
+  # Runs against the committed sample data in opa/testdata, not the local data in opa/data.
   opa-test:
     image: openpolicyagent/opa:0.68.0
     command:
       - test
       - /config/policies
-      - /data
+      - /config/testdata
       - -v
     volumes:
       - ./opa:/config:ro
-      - ./opa/data:/data:ro
     profiles:
       - test

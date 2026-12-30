@@ -26,15 +26,15 @@ check() {
 
     if [[ "$result" == "$expect" ]]; then
         echo "  PASS: $label"
-        ((PASS++))
+        PASS=$((PASS + 1))
     else
         echo "  FAIL: $label — expected $expect, got $result"
-        ((FAIL++))
+        FAIL=$((FAIL + 1))
     fi
 }
 
 echo "=== Health check ==="
-curl -sf "${ENDPOINT}/health" > /dev/null && echo "  PASS: /health" || { echo "  FAIL: /health"; ((FAIL++)); }
+curl -sf "${ENDPOINT}/health" > /dev/null && echo "  PASS: /health" || { echo "  FAIL: /health"; FAIL=$((FAIL + 1)); }
 
 echo ""
 echo "=== example_system allow/deny ==="
@@ -96,10 +96,10 @@ status=$(curl -s -o /dev/null -w "%{http_code}" \
     -d 'package x')
 if [[ "$status" == "403" || "$status" == "401" ]]; then
     echo "  PASS: PUT /v1/policies refused (HTTP $status)"
-    ((PASS++))
+    PASS=$((PASS + 1))
 else
     echo "  FAIL: PUT /v1/policies returned HTTP $status (expected 401 or 403)"
-    ((FAIL++))
+    FAIL=$((FAIL + 1))
 fi
 
 echo ""

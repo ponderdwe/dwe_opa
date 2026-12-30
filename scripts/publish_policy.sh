@@ -26,7 +26,7 @@ echo "=== Step 2: Strict check ==="
 opa check --strict policies/
 
 echo "=== Step 3: Tests ==="
-opa test policies/ data/ -v
+opa test policies/ testdata/ -v
 
 if [[ "${CI_DEPLOY:-false}" != "true" ]]; then
     echo "PR mode — skipping build and upload."
@@ -52,9 +52,17 @@ fi
 
 echo "=== Step 5: Build and sign bundle ==="
 BUNDLE="$(mktemp --suffix=.tar.gz)"
-trap 'rm -f "$TMPKEY" "$BUNDLE"' EXIT
+BUNDLE_DIR="$(mktemp -d)"
+trap 'rm -f "$TMPKEY" "$BUNDLE"; rm -rf "$BUNDLE_DIR"' EXIT
 
-opa build -b policies/ \
+# Declare that this bundle owns only `authz`. Without a manifest OPA assumes it owns
+# everything, which overlaps the data bundles, and refuses to activate it.
+cp -R policies/. "$BUNDLE_DIR"
+echo '{"roots":["authz"]}' > "$BUNDLE_DIR/.manifest"
+
+# Tests are left out: their packages (e.g. authz_test) are outside that root.
+opa build -b "$BUNDLE_DIR" \
+    --ignore '*_test.rego' \
     --revision "${GIT_SHA:-dev}" \
     --signing-key "$TMPKEY" \
     --signing-alg RS256 \

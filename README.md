@@ -40,7 +40,7 @@ curl -s -X POST http://localhost:8181/v1/data/authz/allow \
 Run the full test suite:
 ```bash
 docker-compose run --rm opa-test
-# or locally: cd opa && opa test policies/ data/ -v
+# or locally: cd opa && opa test policies/ testdata/ -v
 ```
 
 Change the token: edit `opa/local/tokens.json`.
@@ -98,6 +98,7 @@ dwe_opa/
 │   │   └── systems/
 │   │       ├── _template/
 │   │       └── example_system/data.json
+│   ├── testdata/               ← committed sample data for `opa test` (never deployed)
 │   ├── policies/authz/
 │   │   ├── policy.rego         ← shared RBAC engine (package authz)
 │   │   ├── policy_test.rego

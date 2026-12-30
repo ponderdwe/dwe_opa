@@ -34,7 +34,7 @@ opa-test:
     - cd opa
     - opa fmt --diff --fail policies/
     - opa check --strict policies/
-    - opa test policies/ data/ -v
+    - opa test policies/ testdata/ -v
 
 {% if CLOUD_PROVIDER == "azure" %}
 pulumi-preview:

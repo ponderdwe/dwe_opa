@@ -1,0 +1,21 @@
+{
+  "levels": {
+    "read": 1,
+    "edit": 2,
+    "admin": 3
+  },
+  "attributes": [
+    "school_role",
+    "school",
+    "gradespan",
+    "region",
+    "team"
+  ],
+  "global_admins": [],
+  "reference": {
+    "schools": [],
+    "regions": [],
+    "gradespans": [],
+    "teams": []
+  }
+}

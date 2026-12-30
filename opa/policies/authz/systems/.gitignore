@@ -1,4 +1,6 @@
 *
 !.gitignore
 !_template/
+!_template/**
 !example_system/
+!example_system/**

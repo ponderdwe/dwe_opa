@@ -1,0 +1,65 @@
+{
+  "school_role_to_system": {
+    "Principal": [
+      "editor"
+    ],
+    "Teacher": [
+      "viewer"
+    ]
+  },
+  "resources": {
+    "reports": {
+      "read": [
+        {
+          "roles": [
+            "viewer",
+            "editor"
+          ]
+        }
+      ],
+      "edit": [
+        {
+          "roles": [
+            "editor"
+          ]
+        }
+      ]
+    },
+    "district-reports": {
+      "read": [
+        {
+          "roles": [
+            "editor"
+          ],
+          "where": {
+            "region": [
+              "west",
+              "east"
+            ]
+          }
+        }
+      ],
+      "edit": [
+        {
+          "roles": [
+            "editor"
+          ],
+          "where": {
+            "region": [
+              "west"
+            ]
+          }
+        }
+      ]
+    },
+    "edit-only-resource": {
+      "edit": [
+        {
+          "roles": [
+            "editor"
+          ]
+        }
+      ]
+    }
+  }
+}

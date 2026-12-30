@@ -68,10 +68,10 @@ fi
 
 echo "=== Step 2: Validate where-keys against shared attributes ==="
 if [[ "$KIND" == "system" ]]; then
-    python3 - << 'EOF'
+    python3 - "$OPA_DIR/data/shared/data.json" "$DATA_FILE" << 'EOF'
 import json, sys
-shared = json.load(open("$REPO_DIR/data/shared/data.json"))
-system = json.load(open("$DATA_FILE"))
+shared = json.load(open(sys.argv[1]))
+system = json.load(open(sys.argv[2]))
 allowed = set(shared["attributes"])
 errors = []
 for rid, levels in system.get("resources", {}).items():
@@ -109,7 +109,11 @@ def load_data(path):
     with tarfile.open(path) as t:
         for m in t.getmembers():
             if m.name.endswith("data.json"):
-                return json.load(t.extractfile(m))
+                data = json.load(t.extractfile(m))
+                # opa build nests the data under the bundle root
+                for part in "$BUNDLE_ROOT".split("/"):
+                    data = data.get(part, {})
+                return data
     return {}
 
 current = load_data("$TMPDIR_CURRENT/current.tar.gz")
@@ -153,12 +157,14 @@ TMPBUNDLE_DIR="$(mktemp -d)"
 TMPBUNDLE="$(mktemp --suffix=.tar.gz)"
 trap 'rm -f "$TMPKEY" "$TMPBUNDLE"; rm -rf "$TMPBUNDLE_DIR"' EXIT
 
-cp "$DATA_FILE" "$TMPBUNDLE_DIR/data.json"
+# The data must sit under the bundle root: data.json in systems/<name>/ → data.systems.<name>
+mkdir -p "$TMPBUNDLE_DIR/$BUNDLE_ROOT"
+cp "$DATA_FILE" "$TMPBUNDLE_DIR/$BUNDLE_ROOT/data.json"
 cat > "$TMPBUNDLE_DIR/.manifest" << MANIFEST
 {"revision":"${PIPELINE_RUN_ID:-dev}","roots":["${BUNDLE_ROOT}"]}
 MANIFEST
 
-opa build "$TMPBUNDLE_DIR" \
+opa build -b "$TMPBUNDLE_DIR" \
     --revision "${PIPELINE_RUN_ID:-dev}" \
     --signing-key "$TMPKEY" \
     --signing-alg RS256 \
@@ -173,7 +179,7 @@ if [[ "${CLOUD:-aws}" == "azure" ]]; then
         --file "$TMPBUNDLE" \
         --overwrite
 else
-    aws s3 cp "$TMPBUNDLE" "s3://${S3_BUCKET}/opa/${BUNDLE_PATH_AWS}" \
+    aws s3 cp "$TMPBUNDLE" "s3://${S3_BUCKET}/${BUNDLE_PATH_AWS}" \
         --region "${AWS_REGION:-us-east-1}"
 fi
 

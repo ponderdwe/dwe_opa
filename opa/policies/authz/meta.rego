@@ -35,9 +35,9 @@ resource_matrix[s] := rows if {
 		some rule in data.systems[s].resources[resource_id][level]
 		row := {
 			"resource": resource_id,
-			"action":   level,
-			"roles":    rule.roles,
-			"where":    object.get(rule, "where", {}),
+			"action": level,
+			"roles": rule.roles,
+			"where": object.get(rule, "where", {}),
 		}
 	]
 }
